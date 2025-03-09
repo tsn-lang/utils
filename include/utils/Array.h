@@ -436,6 +436,32 @@ namespace utils {
             template <typename F>
             std::enable_if_t<std::is_invocable_r_v<bool, F, T, T>, Array<T>> sorted(F&& cb) const;
 
+            /**
+             * @brief Sets the size of the array without constructing the elements
+             * 
+             * @param size New size of the array
+             */
+            void setSizeUnsafe(u32 size);
+
+            /**
+             * @brief Constructs a "typeless" Array that can be casted to an array of some type, as
+             * long as the type it's casted to has the specified element size.
+             * 
+             * This is similar to `new (ptr) Array<T>(capacity)`, except that:
+             * 
+             * - It initializes the array size to the specified value so you can manually construct
+             *   the elements
+             * 
+             * - Type `T` used to call this function will be ignored (you can pass anything except reference types)
+             * 
+             * @param arrPtr Pointer to memory that should hold the Array
+             * @param size Size of the Array
+             * @param capacity Capacity of the Array
+             * @param elementSize Size of the element type that the Array will hold
+             * @return Pointer to the array's data block, or null if capacity is 0
+             */
+            static void* constructUnsafe(void* arrPtr, u32 size, u32 capacity, u32 elementSize);
+
         protected:
             friend class ArrayView<T>;
             friend class ConstArrayView<T>;
@@ -445,4 +471,11 @@ namespace utils {
             u32 m_capacity;
             T* m_data;
     };
+
+    template <typename T> struct is_array : std::false_type {};
+    template <typename X> struct is_array<Array<X>> : std::true_type {};
+    template <typename T> inline constexpr bool is_array_v = is_array<T>::value;
+    template <typename T> struct array_element_type { using type = void; };
+    template <typename X> struct array_element_type<Array<X>> { using type = X; };
+    template <typename X> using array_element_type_t = typename array_element_type<X>::type;
 };

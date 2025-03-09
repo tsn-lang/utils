@@ -941,7 +941,7 @@ namespace utils {
     void Array<T>::clear(bool doFreeMem) {
         m_size = 0;
         if (doFreeMem) {
-            if (m_data) delete [] (u8*)m_data;
+            if (m_data) free(m_data);
             m_capacity = 0;
             m_data = nullptr;
         }
@@ -1294,6 +1294,12 @@ namespace utils {
     }
 
     template <typename T>
+    void Array<T>::setSizeUnsafe(u32 size) {
+        if (size > m_capacity) expand(size - m_capacity);
+        m_size = size;
+    }
+
+    template <typename T>
     void Array<T>::expand(u32 minDelta) {
         if (!m_data) {
             u32 prevCap = m_capacity;
@@ -1306,5 +1312,19 @@ namespace utils {
         u32 prevCap = m_capacity;
         while ((m_capacity - prevCap) < minDelta) m_capacity *= 2;
         m_data = (T*)realloc(m_data, sizeof(T) * m_capacity);
+    }
+
+    template <typename T>
+    void* Array<T>::constructUnsafe(void* arrPtr, u32 size, u32 capacity, u32 elementSize) {
+        if (size > capacity) capacity = size;
+        if (capacity == 0) {
+            new (arrPtr) Array<u8>();
+            return nullptr;
+        }
+
+        Array<u8>* arr = new (arrPtr) Array<u8>(capacity * elementSize);
+        arr->m_size = size;
+        arr->m_capacity = capacity;
+        return arr->m_data;
     }
 };
