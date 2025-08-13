@@ -1,23 +1,50 @@
 #pragma once
+#include <utils/Array.hpp>
+#include <utils/String.h>
+
 namespace utils {
-    class ILogHandler;
+    enum class LogLevel : u8 {
+        Debug = 0,
+        Info  = 1,
+        Warn  = 2,
+        Error = 3,
+        Fatal = 4
+    };
 
-    class IWithLogging {
+    class ILogListener {
         public:
-            IWithLogging();
+            virtual void onLogMessage(LogLevel level, const String& scope, const String& message) = 0;
+    };
 
-            void setLogHandler(ILogHandler* handler);
-            ILogHandler* getLogHandler() const;
+    class IWithLogging : public ILogListener {
+        public:
+            IWithLogging(const String& scope);
+            virtual ~IWithLogging();
 
-            void logDebug(const char* msg, ...);
-            void logInfo(const char* msg, ...);
-            void logWarn(const char* msg, ...);
-            void logError(const char* msg, ...);
+            void propagateLog(LogLevel level, const String& scope, const String& message);
+            void log(LogLevel level, const String& message);
+            void log(const char* messageFmt, ...);
+            void log(const String& msg);
+            void debug(const char* messageFmt, ...);
+            void debug(const String& msg);
+            void warn(const char* messageFmt, ...);
+            void warn(const String& msg);
+            void error(const char* messageFmt, ...);
+            void error(const String& msg);
+            void fatal(const char* messageFmt, ...);
+            void fatal(const String& msg);
 
-            bool didError() const;
-        
-        private:
-            ILogHandler* m_logger;
-            bool m_hasErrors;
+            void subscribeLogListener(ILogListener* listener);
+            void unsubscribeLogListener(ILogListener* listener);
+            void addNestedLogger(IWithLogging* logger);
+            void removeNestedLogger(IWithLogging* logger);
+            void getScopes(Array<String>& scopes) const;
+
+            virtual void onLogMessage(LogLevel level, const String& scope, const String& message);
+
+        protected:
+            String m_scope;
+            Array<ILogListener*> m_listeners;
+            Array<IWithLogging*> m_nestedLoggers;
     };
 };

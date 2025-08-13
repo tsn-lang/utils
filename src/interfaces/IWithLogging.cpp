@@ -1,74 +1,169 @@
 #include <utils/interfaces/IWithLogging.h>
-#include <utils/interfaces/ILogHandler.h>
-#include <stdarg.h>
-#include <stdio.h>
+
+#include <utils/Array.hpp>
+
+#include <cstdarg>
 
 namespace utils {
-    IWithLogging::IWithLogging() : m_logger(nullptr), m_hasErrors(false) {}
+    IWithLogging::IWithLogging(const String& scope) : m_scope(scope) {}
 
-    void IWithLogging::setLogHandler(ILogHandler* handler) {
-        m_logger = handler;
+    IWithLogging::~IWithLogging() {}
+
+    void IWithLogging::propagateLog(LogLevel level, const String& scope, const String& message) {
+        m_listeners.each([level, &scope, &message](ILogListener* logger) {
+            logger->onLogMessage(level, scope, message);
+        });
     }
 
-    ILogHandler* IWithLogging::getLogHandler() const {
-        return m_logger;
+    void IWithLogging::log(LogLevel level, const String& message) {
+        onLogMessage(level, m_scope, message);
     }
 
-    void IWithLogging::logDebug(const char* msg, ...) {
-        if (!m_logger) return;
-
-        char buf[1024] = { 0 };
-
+    void IWithLogging::log(const char* messageFmt, ...) {
+        char out[2048] = {0};
         va_list l;
-        va_start(l, msg);
-        vsnprintf(buf, 1024, msg, l);
+        va_start(l, messageFmt);
+        i32 len = vsnprintf(out, 2048, messageFmt, l);
         va_end(l);
 
-        m_logger->onDebug(buf);
+        onLogMessage(LogLevel::Info, m_scope, String(out, len));
     }
 
-    void IWithLogging::logInfo(const char* msg, ...) {
-        if (!m_logger) return;
+    void IWithLogging::log(const String& msg) {
+        onLogMessage(LogLevel::Info, m_scope, msg);
+    }
 
-        char buf[1024] = { 0 };
-
+    void IWithLogging::debug(const char* messageFmt, ...) {
+        char out[2048] = {0};
         va_list l;
-        va_start(l, msg);
-        vsnprintf(buf, 1024, msg, l);
+        va_start(l, messageFmt);
+        i32 len = vsnprintf(out, 2048, messageFmt, l);
         va_end(l);
 
-        m_logger->onInfo(buf);
+        onLogMessage(LogLevel::Debug, m_scope, String(out, len));
     }
 
-    void IWithLogging::logWarn(const char* msg, ...) {
-        if (!m_logger) return;
+    void IWithLogging::debug(const String& msg) {
+        onLogMessage(LogLevel::Debug, m_scope, msg);
+    }
 
-        char buf[1024] = { 0 };
-
+    void IWithLogging::warn(const char* messageFmt, ...) {
+        char out[2048] = {0};
         va_list l;
-        va_start(l, msg);
-        vsnprintf(buf, 1024, msg, l);
+        va_start(l, messageFmt);
+        i32 len = vsnprintf(out, 2048, messageFmt, l);
         va_end(l);
 
-        m_logger->onWarn(buf);
+        onLogMessage(LogLevel::Warn, m_scope, String(out, len));
     }
 
-    void IWithLogging::logError(const char* msg, ...) {
-        m_hasErrors = true;
-        
-        if (!m_logger) return;
+    void IWithLogging::warn(const String& msg) {
+        onLogMessage(LogLevel::Warn, m_scope, msg);
+    }
 
-        char buf[1024] = { 0 };
-
+    void IWithLogging::error(const char* messageFmt, ...) {
+        char out[2048] = {0};
         va_list l;
-        va_start(l, msg);
-        vsnprintf(buf, 1024, msg, l);
+        va_start(l, messageFmt);
+        i32 len = vsnprintf(out, 2048, messageFmt, l);
         va_end(l);
 
-        m_logger->onError(buf);
+        onLogMessage(LogLevel::Error, m_scope, String(out, len));
     }
 
-    bool IWithLogging::didError() const {
-        return m_hasErrors;
+    void IWithLogging::error(const String& msg) {
+        onLogMessage(LogLevel::Error, m_scope, msg);
     }
-};
+
+    void IWithLogging::fatal(const char* messageFmt, ...) {
+        char out[2048] = {0};
+        va_list l;
+        va_start(l, messageFmt);
+        i32 len = vsnprintf(out, 2048, messageFmt, l);
+        va_end(l);
+
+        onLogMessage(LogLevel::Fatal, m_scope, String(out, len));
+    }
+
+    void IWithLogging::fatal(const String& msg) {
+        onLogMessage(LogLevel::Fatal, m_scope, msg);
+    }
+
+    void IWithLogging::subscribeLogListener(ILogListener* listener) {
+        if (listener == this) {
+            return;
+        }
+
+        bool exists = m_listeners.some([listener](ILogListener* l) {
+            return l == listener;
+        });
+        if (exists) {
+            return;
+        }
+
+        m_listeners.push(listener);
+    }
+
+    void IWithLogging::unsubscribeLogListener(ILogListener* listener) {
+        if (listener == this) {
+            return;
+        }
+
+        i64 idx = m_listeners.findIndex([listener](ILogListener* l) {
+            return l == listener;
+        });
+        if (idx == -1) {
+            return;
+        }
+
+        m_listeners.remove(u32(idx));
+    }
+
+    void IWithLogging::addNestedLogger(IWithLogging* logger) {
+        if (logger == this) {
+            return;
+        }
+
+        bool exists = m_nestedLoggers.some([logger](ILogListener* l) {
+            return l == logger;
+        });
+        if (exists) {
+            return;
+        }
+
+        m_nestedLoggers.push(logger);
+        logger->subscribeLogListener(this);
+    }
+
+    void IWithLogging::removeNestedLogger(IWithLogging* logger) {
+        if (logger == this) {
+            return;
+        }
+
+        i64 idx = m_nestedLoggers.findIndex([logger](IWithLogging* l) {
+            return l == logger;
+        });
+        if (idx == -1) {
+            return;
+        }
+
+        m_nestedLoggers.remove(u32(idx));
+        logger->unsubscribeLogListener(this);
+    }
+
+    void IWithLogging::getScopes(Array<String>& scopes) const {
+        if (!scopes.some([this](const String& scope) {
+                return scope == m_scope;
+            })) {
+            scopes.push(m_scope);
+        }
+
+        m_nestedLoggers.each([&scopes](IWithLogging* logger) {
+            logger->getScopes(scopes);
+        });
+    }
+
+    void IWithLogging::onLogMessage(LogLevel level, const String& scope, const String& message) {
+        propagateLog(level, scope, message);
+    }
+}
