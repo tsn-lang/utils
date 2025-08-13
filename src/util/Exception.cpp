@@ -1,24 +1,77 @@
 #include <utils/Exception.h>
+
 #include <stdarg.h>
 
 namespace utils {
-    Exception::Exception(const String& msg) : m_msg(msg) {}
-    Exception::Exception(const char* msgFmt, ...) {
-        char buf[1024] = { 0 };
-
-        va_list l;
-        va_start(l, msgFmt);
-        vsnprintf(buf, 1024, msgFmt, l);
-        va_end(l);
-
-        m_msg = buf;
+    GenericException::GenericException() {}
+    GenericException::GenericException(const String& message) : m_message(message) {}
+    GenericException::GenericException(const char* message, ...) {
+        va_list args;
+        va_start(args, message);
+        char buffer[1024];
+        vsnprintf(buffer, sizeof(buffer), message, args);
+        m_message = buffer;
+        va_end(args);
     }
 
-    const String& Exception::message() const {
-        return m_msg;
+    GenericException::~GenericException() {}
+
+    const char* GenericException::what() const noexcept {
+        return m_message.c_str();
     }
-    
-    char const* Exception::what() const {
-        return m_msg.c_str();
+
+    InputException::InputException() {}
+    InputException::InputException(const String& message) : GenericException(message) {}
+    InputException::InputException(const char* message, ...) {
+        va_list args;
+        va_start(args, message);
+        char buffer[1024];
+        vsnprintf(buffer, sizeof(buffer), message, args);
+        m_message = buffer;
+        va_end(args);
+    }
+
+    InvalidArgumentException::InvalidArgumentException() {}
+    InvalidArgumentException::InvalidArgumentException(const String& message) : InputException(message) {}
+    InvalidArgumentException::InvalidArgumentException(const char* message, ...) {
+        va_list args;
+        va_start(args, message);
+        char buffer[1024];
+        vsnprintf(buffer, sizeof(buffer), message, args);
+        m_message = buffer;
+        va_end(args);
+    }
+
+    InvalidActionException::InvalidActionException() {}
+    InvalidActionException::InvalidActionException(const String& message) : GenericException(message) {}
+    InvalidActionException::InvalidActionException(const char* message, ...) {
+        va_list args;
+        va_start(args, message);
+        char buffer[1024];
+        vsnprintf(buffer, sizeof(buffer), message, args);
+        m_message = buffer;
+        va_end(args);
+    }
+
+    RangeException::RangeException() {}
+    RangeException::RangeException(const String& message) : GenericException(message) {}
+    RangeException::RangeException(const char* message, ...) {
+        va_list args;
+        va_start(args, message);
+        char buffer[1024];
+        vsnprintf(buffer, sizeof(buffer), message, args);
+        m_message = buffer;
+        va_end(args);
+    }
+
+    FileException::FileException() {}
+    FileException::FileException(const String& message) : GenericException(message) {}
+    FileException::FileException(const char* message, ...) {
+        va_list args;
+        va_start(args, message);
+        char buffer[1024];
+        vsnprintf(buffer, sizeof(buffer), message, args);
+        m_message = buffer;
+        va_end(args);
     }
 };
